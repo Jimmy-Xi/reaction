@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>极速本能 v3.0 - 终极版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            background-color: #0f172a;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .font-mono-nums {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 动态背景网格 */
+        .bg-grid {
+            background-size: 50px 50px;
+            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            animation: moveGrid 20s linear infinite;
+        }
+
+        @keyframes moveGrid {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(-50px, -50px); }
+        }
+
+        /* 玻璃拟态 */
+        .glass {
+            background: rgba(17, 24, 39, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* 动画类 */
+        .fade-enter {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        .fade-enter-active {
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 300ms ease-out, transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .fade-exit {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .fade-exit-active {
+            opacity: 0;
+            transform: scale(1.05);
+            transition: opacity 200ms ease-in, transform 200ms ease-in;
+        }
+
+        /* 目标出现动画 */
+        .pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes popIn {
+            0% { transform: scale(0) rotate(-45deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        /* 呼吸灯效果 */
+        .breathing { animation: breathe 3s ease-in-out infinite; }
+        @keyframes breathe {
+            0%, 100% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.2); }
+            50% { box-shadow: 0 0 40px rgba(59, 130, 246, 0.5); }
+        }
+
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="h-screen w-screen relative">
+
+    <!-- 动态背景层 -->
+    <div class="fixed inset-0 z-0 pointer-events-none">
+        <div class="absolute inset-0 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-950"></div>
+        <div class="absolute inset-0 bg-grid opacity-20"></div>
+        <div class="absolute top-0 left-0 w-full h-full bg-gradient-to-t from-slate-950 to-transparent"></div>
+    </div>
+
+    <!-- 粒子特效 Canvas -->
+    <canvas id="particle-canvas" class="fixed inset-0 z-50 pointer-events-none"></canvas>
+
+    <!-- 顶部导航 -->
+    <div class="fixed top-0 left-0 w-full p-6 flex justify-between items-center z-40 pointer-events-none">
+        <div class="flex items-center gap-3 pointer-events-auto cursor-pointer group" onclick="returnToMenu()">
+            <div class="p-2 bg-blue-500/10 rounded-lg border border-blue-500/20 group-hover:bg-blue-500/20 transition-colors">
+                <i data-lucide="zap" class="text-blue-400 w-5 h-5 group-hover:text-yellow-300 transition-colors"></i>
+            </div>
+            <div>
+                <h1 class="font-black text-lg tracking-tight leading-none text-white">REFLEX<span class="text-blue-400">CORE</span></h1>
+                <span class="text-[10px] text-gray-500 font-mono tracking-widest uppercase">System v3.0</span>
+            </div>
+        </div>
+        <div id="mode-badge" class="hidden opacity-0 transform translate-y-[-10px] transition-all duration-500 glass px-4 py-1.5 rounded-full text-xs font-bold text-blue-300 border-blue-500/30 shadow-[0_0_15px_rgba(59,130,246,0.2)]">
+            <!-- 模式名称 -->
+        </div>
+    </div>
+
+    <!-- 主容器 -->
+    <div id="app-container" class="relative z-10 w-full h-full flex flex-col justify-center items-center">
+        
+        <!-- 1. 仪表盘菜单 -->
+        <div id="menu-screen" class="absolute inset-0 flex flex-col justify-center items-center p-6 transition-all duration-300">
+            <div class="text-center mb-12 relative">
+                <div class="absolute -inset-10 bg-blue-500/10 blur-3xl rounded-full"></div>
+                <h1 class="relative text-5xl md:text-7xl font-black mb-4 tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-400">
+                    多维本能
+                </h1>
+                <p class="relative text-gray-400 text-lg font-light tracking-wide">
+                    选择测试维度 <span class="text-blue-500 px-1">•</span> 突破生理极限
+                </p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl w-full">
+                <!-- 视觉卡片 -->
+                <button onclick="selectMode('visual')" class="group glass hover:bg-green-500/10 hover:border-green-500/50 p-8 rounded-3xl transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_10px_40px_rgba(34,197,94,0.2)] flex flex-col items-center text-center relative overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-br from-green-500/0 via-green-500/0 to-green-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                    <div class="w-16 h-16 bg-gray-800/50 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300 border border-white/5 shadow-inner">
+                        <i data-lucide="eye" class="w-8 h-8 text-gray-300 group-hover:text-green-400 transition-colors"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-2 text-white">视觉反应</h3>
+                    <p class="text-sm text-gray-400 mb-8 font-light">经典变色测试<br>毫秒级精度</p>
+                    <div class="mt-auto w-full py-3 rounded-xl bg-gray-800/50 text-xs font-bold text-gray-300 border border-white/5 group-hover:bg-green-600 group-hover:text-white group-hover:border-green-500 transition-all">INITIATE</div>
+                </button>
+
+                <!-- 听觉卡片 -->
+                <button onclick="selectMode('audio')" class="group glass hover:bg-blue-500/10 hover:border-blue-500/50 p-8 rounded-3xl transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_10px_40px_rgba(59,130,246,0.2)] flex flex-col items-center text-center relative overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-br from-blue-500/0 via-blue-500/0 to-blue-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                    <div class="w-16 h-16 bg-gray-800/50 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300 border border-white/5 shadow-inner">
+                        <i data-lucide="headphones" class="w-8 h-8 text-gray-300 group-hover:text-blue-400 transition-colors"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-2 text-white">听觉反应</h3>
+                    <p class="text-sm text-gray-400 mb-8 font-light">声音触发测试<br>更快的神经通路</p>
+                    <div class="mt-auto w-full py-3 rounded-xl bg-gray-800/50 text-xs font-bold text-gray-300 border border-white/5 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-500 transition-all">INITIATE</div>
+                </button>
+
+                <!-- 精准卡片 -->
+                <button onclick="selectMode('aim')" class="group glass hover:bg-purple-500/10 hover:border-purple-500/50 p-8 rounded-3xl transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_10px_40px_rgba(168,85,247,0.2)] flex flex-col items-center text-center relative overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-br from-purple-500/0 via-purple-500/0 to-purple-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                    <div class="w-16 h-16 bg-gray-800/50 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300 border border-white/5 shadow-inner">
+                        <i data-lucide="crosshair" class="w-8 h-8 text-gray-300 group-hover:text-purple-400 transition-colors"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-2 text-white">精准追踪</h3>
+                    <p class="text-sm text-gray-400 mb-8 font-light">手眼协调测试<br>空间定位能力</p>
+                    <div class="mt-auto w-full py-3 rounded-xl bg-gray-800/50 text-xs font-bold text-gray-300 border border-white/5 group-hover:bg-purple-600 group-hover:text-white group-hover:border-purple-500 transition-all">INITIATE</div>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. 游戏区域 -->
+        <div id="play-area" class="hidden absolute inset-0 w-full h-full flex flex-col justify-center items-center cursor-pointer transition-colors duration-200">
+            
+            <!-- 中央动态内容 -->
+            <div id="center-content" class="relative z-20 text-center pointer-events-none transform transition-transform duration-100">
+                <div id="status-icon" class="mb-8 flex justify-center transition-all duration-300"></div>
+                <h2 id="main-text" class="text-6xl md:text-8xl font-black mb-4 tracking-tighter drop-shadow-2xl transition-all duration-200"></h2>
+                <p id="sub-text" class="text-xl text-blue-200/70 font-light tracking-widest uppercase transition-opacity duration-300"></p>
+            </div>
+
+            <!-- 实时计时器 (悬浮) - 位置调整为 bottom-12 以防遮挡 Aim 目标 -->
+            <div id="timer-display" class="hidden fixed bottom-12 glass px-8 py-4 rounded-2xl border border-white/10 pointer-events-none fade-enter-active z-40">
+                <span id="live-ms" class="text-6xl font-mono-nums font-bold tracking-wider text-white tabular-nums">000</span>
+                <span class="text-sm font-bold text-gray-400 ml-2">MS</span>
+            </div>
+
+            <!-- AIM 模式目标 -->
+            <div id="aim-target" class="hidden absolute w-28 h-28 cursor-crosshair z-30 touch-manipulation">
+                <div class="w-full h-full relative flex items-center justify-center group">
+                    <!-- 外圈光晕 -->
+                    <div class="absolute inset-0 bg-purple-500/30 rounded-full blur-xl animate-pulse"></div>
+                    <!-- 准星圆环 -->
+                    <div class="absolute inset-0 border-2 border-purple-400 rounded-full scale-100 group-active:scale-90 transition-transform duration-100"></div>
+                    <!-- 核心 -->
+                    <div class="w-12 h-12 bg-white rounded-full shadow-[0_0_20px_rgba(255,255,255,0.8)] z-10 relative"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 3. 结果报告 (模态框) -->
+        <div id="result-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-all duration-500 opacity-0">
+            <div class="glass w全文 max-w-lg rounded-3xl p-1 shadow-2xl transform scale-95 transition-all duration-300" id="result-card">
+                <div class="bg-gray-900/90 rounded-[22px] p-8 overflow-hidden relative">
+                    <!-- 顶部装饰光 -->
+                    <div class="absolute top-0 left-1/2 -translate-x-1/2 w-1/2 h-1 bg-gradient-to-r from-transparent via-blue-500 to-transparent shadow-[0_0_20px_rgba(59,130,246,1)]"></div>
+
+                    <div class="text-center mb-8">
+                        <h2 class="text-blue-400 text-xs font-bold uppercase tracking-[0.3em] mb-4">SYSTEM ANALYSIS</h2>
+                        <div id="result-rank" class="text-5xl font-black text-white mb-2 tracking-tight drop-shadow-lg bg-clip-text text-transparent bg-gradient-to-br from-white to-blue-200">--</div>
+                        <div id="result-desc" class="text-gray-400 text-sm font-light px-4">--</div>
+                    </div>
+
+                    <div class="flex justify-center mb-10">
+                        <div class="relative group">
+                            <div class="absolute -inset-1 bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
+                            <div class="relative bg-gray-800 rounded-xl p-8 border border-white/10 flex flex-col items-center min-w-[240px]">
+                                <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-2">AVERAGE LATENCY</span>
+                                <div class="flex items-baseline gap-2">
+                                    <span id="result-avg" class="text-7xl font-mono-nums font-bold text-white tracking-tighter">0</span>
+                                    <span class="text-sm text-gray-400 font-bold">ms</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 迷你图表 -->
+                    <div class="mb-8 bg-black/20 rounded-xl p-4 border border-white/5">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-[10px] text-gray-500 font-bold uppercase">Stability Graph</span>
+                            <span id="result-best" class="text-[10px] text-green-400 font-mono">BEST: --ms</span>
+                        </div>
+                        <div id="history-graph" class="h-20 flex items-end justify-between gap-1.5"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="restartGame()" class="py-4 rounded-xl font-bold bg白 text-black hover:bg-gray-200 transition-colors flex items-center justify-center gap-2 shadow-lg hover:shadow-xl hover:-translate-y-0.5 transform duration-200">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> 重试
+                        </button>
+                        <button onclick="returnToMenu()" class="py-4 rounded-xl font-bold bg-gray-800 text-white border border-gray-700 hover:bg-gray-700 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="layout-grid" class="w-4 h-4"></i> 菜单
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 顶部进度条 -->
+    <div id="progress-container" class="fixed top-0 left-0 w-full h-1 z-50 hidden">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-purple-500 shadow-[0_0_10px_rgba(59,130,246,0.5)] transition-all duration-300" style="width: 0%"></div>
+    </div>
+
+    <script>
+        // 初始化图标
+        lucide.createIcons();
+
+        // -----------------------------------------------------------
+        // 核心配置 (Rank Config) - 现实动物 · 100 档
+        // -----------------------------------------------------------
+        const rankConfig = {
+            // 视觉反应：50 档（从“顶级猛禽”到“慢动作动物园”）
+            visual: [
+                { limit: 120, rank: "🦅 游隼", desc: "空中俯冲捕食的极限反应速度。" },
+                { limit: 130, rank: "🦅 白头海雕", desc: "锁定目标几乎不需要思考时间。" },
+                { limit: 140, rank: "🦇 蝙蝠", desc: "靠瞬时回声定位判断环境变化。" },
+                { limit: 150, rank: "🦅 金雕", desc: "高空搜寻猎物的顶级视力与反应。" },
+                { limit: 160, rank: "🐆 猎豹", desc: "为高速追逐而生的神经系统。" },
+                { limit: 170, rank: "🦈 鲭鲨", desc: "高速游动中捕捉细小目标的高手。" },
+                { limit: 180, rank: "🐬 海豚", desc: "时刻保持警觉与高速反应。" },
+                { limit: 190, rank: "🦊 北极狐", desc: "在恶劣环境中依旧敏锐敏捷。" },
+                { limit: 200, rank: "🦅 红隼", desc: "悬停观察后瞬间俯冲锁定猎物。" },
+                { limit: 210, rank: "🐺 灰狼", desc: "团队狩猎中的战术级反应速度。" },
+                { limit: 220, rank: "🦅 秃鹫", desc: "在远距离快速发现变化与机会。" },
+                { limit: 230, rank: "🐱 家猫", desc: "一有风吹草动，立刻进入战斗姿态。" },
+                { limit: 240, rank: "🦝 浣熊", desc: "对周围细节非常敏感，手脚也很快。" },
+                { limit: 250, rank: "🦊 赤狐", desc: "在丛林与城市间来去自如的反应速度。" },
+                { limit: 260, rank: "🐒 长臂猿", desc: "在树间摆荡时需要快速判断距离。" },
+                { limit: 270, rank: "🦅 鹰鸮", desc: "低光环境下也能迅速锁定目标。" },
+                { limit: 280, rank: "🦅 鱼鹰", desc: "水面之上捕捉水中的鱼，出手极快。" },
+                { limit: 290, rank: "🐿 花栗鼠", desc: "一点风吹草动就会瞬间窜走。" },
+                { limit: 300, rank: "🐀 家鼠", desc: "长期在高危环境中训练出的快反应。" },
+                { limit: 310, rank: "🦜 金刚鹦鹉", desc: "对环境变化有稳定而迅速的反应。" },
+                { limit: 320, rank: "🕊 信鸽", desc: "在飞行途中持续修正路线与姿态。" },
+                { limit: 330, rank: "🐤 麻雀", desc: "城市里见缝插针地起落飞行。" },
+                { limit: 340, rank: "🦢 天鹅", desc: "看似优雅缓慢，关键时刻反应并不差。" },
+                { limit: 350, rank: "🦌 梅花鹿", desc: "听到动静就会立刻准备逃跑。" },
+                { limit: 360, rank: "🐶 边牧", desc: "以灵活与反应快著称的工作犬之一。" },
+                { limit: 370, rank: "🐕 德牧", desc: "在训练中形成良好的动作响应速度。" },
+                { limit: 380, rank: "🐴 赛马", desc: "奔跑中对骑手和环境做出调整。" },
+                { limit: 390, rank: "🐒 恒河猴", desc: "喜欢抢东西的速度你是知道的。" },
+                { limit: 400, rank: "🦙 羊驼", desc: "平时懒散，突然也能做出快速动作。" },
+                { limit: 410, rank: "🐖 家猪", desc: "看起来笨，其实短距离冲刺不慢。" },
+                { limit: 420, rank: "🐐 山羊", desc: "在山坡上跳跃时需要不错的反应。" },
+                { limit: 430, rank: "🐑 绵羊", desc: "行动偏慢，但遇到惊吓会马上行动。" },
+                { limit: 440, rank: "🦘 袋鼠", desc: "起跳前会略微蓄力，再一跃而起。" },
+                { limit: 450, rank: "🦏 犀牛", desc: "冲起来时很快，但启动稍有迟疑。" },
+                { limit: 460, rank: "🐊 鳄鱼", desc: "静止时间很长，真正出击时一瞬完成。" },
+                { limit: 470, rank: "🐻 棕熊", desc: "看似憨厚，爆发冲刺速度极快。" },
+                { limit: 480, rank: "🦍 大猩猩", desc: "行动前会明显酝酿一下情绪和动作。" },
+                { limit: 490, rank: "🦧 红毛猩猩", desc: "更偏向思考型的行动风格，反应略慢。" },
+                { limit: 500, rank: "🐘 非洲象", desc: "行动稳重，每一步都要考虑体重与安全。" },
+                { limit: 520, rank: "🦛 河马", desc: "水里爆发力强，但切换状态需要时间。" },
+                { limit: 540, rank: "🐼 大熊猫", desc: "反应主要用在找吃的和卖萌上。" },
+                { limit: 560, rank: "🦥 树懒", desc: "每个动作都像慢动作回放。" },
+                { limit: 580, rank: "🐢 陆龟", desc: "稳中求胜，心理上从不着急。" },
+                { limit: 600, rank: "🦦 水獭", desc: "玩石头和食物时反应中规中矩。" },
+                { limit: 620, rank: "🦨 臭鼬", desc: "先考虑要不要喷，再决定要不要跑。" },
+                { limit: 640, rank: "🦡 獾", desc: "反应不算快，但脾气硬、抗打击。" },
+                { limit: 660, rank: "🦔 刺猬", desc: "遇到危险先缩成球，再慢慢观察情况。" },
+                { limit: 700, rank: "🐌 陆地蜗牛", desc: "身体和神经都处于“观光模式”。" },
+                { limit: 800, rank: "🦑 乌贼", desc: "有智慧，但反应更偏向“思考后行动”。" },
+                { limit: 9999, rank: "🦀 寄居蟹", desc: "一切都很从容，人生不赶时间型反应。" }
+            ],
+
+            // 听觉反应：25 档（从“蝙蝠级监听”到“完全当背景音”）
+            audio: [
+                { limit: 100, rank: "🦇 蝙蝠", desc: "超声波雷达级听觉，细节全都听见。" },
+                { limit: 110, rank: "🦉 雪鸮", desc: "在寂静雪地里捕捉极微弱的声音。" },
+                { limit: 120, rank: "🐱 家猫", desc: "听到一点响动耳朵就先立起来了。" },
+                { limit: 130, rank: "🐺 灰狼", desc: "远距离的声音也能分辨方向和距离。" },
+                { limit: 140, rank: "🦊 沙狐", desc: "在沙漠夜晚中依靠听觉锁定猎物。" },
+                { limit: 150, rank: "🐶 边牧", desc: "对口令和细微环境变化极度敏感。" },
+                { limit: 160, rank: "🐕 拉布拉多", desc: "忠诚听从指令，反应速度可靠。" },
+                { limit: 170, rank: "🐭 小家鼠", desc: "一点声音就会条件反射般逃窜。" },
+                { limit: 180, rank: "🐰 野兔", desc: "长耳朵随时在雷达扫描模式。" },
+                { limit: 190, rank: "🦌 白尾鹿", desc: "在森林中依靠听觉提早发现危险。" },
+                { limit: 200, rank: "🐴 马", desc: "对远处马蹄声和人声十分敏感。" },
+                { limit: 210, rank: "🐖 家猪", desc: "一听到开饭声音立刻起身冲过去。" },
+                { limit: 220, rank: "🐓 公鸡", desc: "对清晨和噪音有固定反应节奏。" },
+                { limit: 230, rank: "🦃 火鸡", desc: "会对突发声响做出稍慢半拍的反应。" },
+                { limit: 240, rank: "🐮 奶牛", desc: "习惯背景噪音，对变化反应一般。" },
+                { limit: 260, rank: "🦙 羊驼", desc: "偶尔会搞不清声音从哪儿来的。" },
+                { limit: 280, rank: "🐐 山羊", desc: "能听到，但要想一下是不是和自己有关。" },
+                { limit: 300, rank: "🦛 河马", desc: "水面上的声音大多被当成环境音。" },
+                { limit: 320, rank: "🐘 印度象", desc: "更擅长感受低频振动，对细节不急。" },
+                { limit: 350, rank: "🦍 大猩猩", desc: "主要在意大型动静，小声音会被忽略。" },
+                { limit: 400, rank: "🐼 大熊猫", desc: "只对“吃”和“睡”相关声音比较积极。" },
+                { limit: 450, rank: "🦥 树懒", desc: "听见了，但要过一会儿才慢慢有反应。" },
+                { limit: 500, rank: "🐢 水龟", desc: "大部分声音都被当成水下白噪音。" },
+                { limit: 700, rank: "🐌 花园蜗牛", desc: "世界很安静，反应完全不赶时间。" },
+                { limit: 9999, rank: "🦒 长颈鹿", desc: "更多是在看风景，声音只是背景配乐。" }
+            ],
+
+            // 精准追踪 Aim：25 档（从“猛禽级瞄准”到“艺术描边大师”）
+            aim: [
+                { limit: 220, rank: "🦅 游隼", desc: "高空锁定一点点移动目标也丝毫不差。" },
+                { limit: 230, rank: "🦅 金雕", desc: "在远处俯瞰时也能精准判断落点。" },
+                { limit: 240, rank: "🦅 鱼鹰", desc: "从空中扎进水里叼走一条鱼的精度。" },
+                { limit: 250, rank: "🦉 猫头鹰", desc: "黑暗中瞄准猎物几乎不会失手。" },
+                { limit: 260, rank: "🦊 北极狐", desc: "跳进雪里扑鼠时的落点极其准确。" },
+                { limit: 270, rank: "🐱 家猫", desc: "扑玩具和激光点几乎每次都能打中。" },
+                { limit: 280, rank: "🐆 猎豹", desc: "高速奔跑中依然能把目标控制在视线里。" },
+                { limit: 290, rank: "🦈 白鲨", desc: "出击瞬间方向和力度都计算好了一样。" },
+                { limit: 300, rank: "🦈 锤头鲨", desc: "独特视野辅助判断目标方向与位置。" },
+                { limit: 310, rank: "🦎 变色龙", desc: "舌头弹出的那一击几乎不会偏。" },
+                { limit: 320, rank: "🦎 壁虎", desc: "捕虫时靠短距离高精度突袭。" },
+                { limit: 330, rank: "🦎 鬣蜥", desc: "对周围小目标的跟踪中规中矩。" },
+                { limit: 340, rank: "🕷 狼蛛", desc: "等待时很久，一旦出手就直接命中。" },
+                { limit: 350, rank: "🦂 沙蝎", desc: "通过触觉和方向感完成短距离高精度攻击。" },
+                { limit: 360, rank: "🐸 树蛙", desc: "跳跃落脚点略有偏差，但问题不大。" },
+                { limit: 380, rank: "🦀 螃蟹", desc: "侧着走路时瞄准还是需要再对一对齐。" },
+                { limit: 400, rank: "🦦 海獭", desc: "敲开贝壳时偶尔会偏一点点。" },
+                { limit: 420, rank: "🐧 企鹅", desc: "陆地上瞄准落脚点有点摇晃感。" },
+                { limit: 440, rank: "🦭 海豹", desc: "水下追鱼时轨迹偶尔会画出圆弧。" },
+                { limit: 460, rank: "🐻 北极熊", desc: "出手很重，但对精准程度略显粗犷。" },
+                { limit: 500, rank: "🐘 非洲象", desc: "鼻子够长，靠接近来弥补瞄准误差。" },
+                { limit: 550, rank: "🦛 河马", desc: "更多是靠身体体积覆盖目标区域。" },
+                { limit: 600, rank: "🦏 黑犀牛", desc: "冲刺时方向大致正确，细节不太讲究。" },
+                { limit: 750, rank: "🐢 旱龟", desc: "移动瞄准非常慢，更多是在画几何轨迹。" },
+                { limit: 9999, rank: "🐌 蜗牛射手", desc: "每一枪都在轮廓外描边，艺术感拉满。" }
+            ]
+        };
+
+        // -----------------------------------------------------------
+        // 状态管理
+        // -----------------------------------------------------------
+        let currentMode = null;
+        let gameState = 'menu'; // menu, start, waiting, ready, too-early, finished
+        let attempts = [];
+        const maxAttempts = 5;
+        let aimMaxAttempts = 10;
+        
+        let startTime = 0;
+        let timerReqId = null;
+        let timeoutId = null;
+        let audioCtx = null;
+
+        // DOM Cache
+        const els = {
+            menu: document.getElementById('menu-screen'),
+            playArea: document.getElementById('play-area'),
+            centerContent: document.getElementById('center-content'),
+            mainText: document.getElementById('main-text'),
+            subText: document.getElementById('sub-text'),
+            icon: document.getElementById('status-icon'),
+            timerDisplay: document.getElementById('timer-display'),
+            liveMs: document.getElementById('live-ms'),
+            aimTarget: document.getElementById('aim-target'),
+            modal: document.getElementById('result-modal'),
+            resultCard: document.getElementById('result-card'),
+            modeBadge: document.getElementById('mode-badge'),
+            progressBar: document.getElementById('progress-bar'),
+            progressContainer: document.getElementById('progress-container'),
+            historyGraph: document.getElementById('history-graph')
+        };
+
+        // -----------------------------------------------------------
+        // 粒子特效系统 (Particle System)
+        // -----------------------------------------------------------
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function createExplosion(x, y, color) {
+            const particleCount = 30;
+            for (let i = 0; i < particleCount; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 15,
+                    vy: (Math.random() - 0.5) * 15,
+                    life: 1.0,
+                    color: color,
+                    size: Math.random() * 4 + 2
+                });
+            }
+        }
+
+        function updateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.02;
+                p.size *= 0.95; // shrink
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1;
+            requestAnimationFrame(updateParticles);
+        }
+        updateParticles(); // Start loop
+
+        // -----------------------------------------------------------
+        // 逻辑控制
+        // -----------------------------------------------------------
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTone(freq, type = 'sine', duration = 0.1) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // 页面切换动画辅助
+        function transitionToScreen(showEl, hideEls = []) {
+            hideEls.forEach(el => {
+                el.classList.add('fade-exit');
+                el.classList.remove('fade-enter-active');
+                setTimeout(() => {
+                    el.classList.add('hidden');
+                    el.classList.remove('fade-exit', 'fade-exit-active');
+                }, 200);
+            });
+
+            if (showEl) {
+                showEl.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    showEl.classList.add('fade-enter');
+                    requestAnimationFrame(() => {
+                        showEl.classList.add('fade-enter-active');
+                        showEl.classList.remove('fade-enter');
+                    });
+                });
+            }
+        }
+
+        function selectMode(mode) {
+            currentMode = mode;
+            gameState = 'start';
+            attempts = [];
+            initAudio();
+
+            // UI 切换
+            transitionToScreen(els.playArea, [els.menu]);
+            
+            els.progressContainer.classList.remove('hidden');
+            els.modeBadge.classList.remove('hidden');
+            setTimeout(() => {
+                els.modeBadge.classList.remove('opacity-0', 'translate-y-[-10px]');
+            }, 100);
+            
+            els.progressBar.style.width = '0%';
+            
+            const modeNames = { visual: '视觉反应', audio: '听觉反应', aim: '精准追踪' };
+            els.modeBadge.innerText = modeNames[mode];
+
+            // 模式特定配置
+            if (mode === 'aim') {
+                els.playArea.classList.remove('cursor-pointer');
+                els.playArea.classList.add('cursor-default');
+            } else {
+                els.playArea.classList.add('cursor-pointer');
+                els.playArea.classList.remove('cursor-default');
+            }
+
+            resetRoundUI();
+        }
+
+        function returnToMenu() {
+            clearTimeout(timeoutId);
+            cancelAnimationFrame(timerReqId);
+            gameState = 'menu';
+            
+            // Modal Animation Out
+            els.modal.classList.remove('opacity-100');
+            els.modal.classList.add('opacity-0');
+            setTimeout(() => els.modal.classList.add('hidden'), 300);
+
+            transitionToScreen(els.menu, [els.playArea]);
+            
+            els.progressContainer.classList.add('hidden');
+            els.modeBadge.classList.add('opacity-0', 'translate-y-[-10px]');
+            setTimeout(() => els.modeBadge.classList.add('hidden'), 500);
+            
+            els.aimTarget.classList.add('hidden');
+            document.body.style.backgroundColor = "#0f172a"; // Reset bg
+        }
+
+        function restartGame() {
+            // Close modal
+            els.modal.classList.remove('opacity-100');
+            els.modal.classList.add('opacity-0');
+            setTimeout(() => {
+                els.modal.classList.add('hidden');
+                selectMode(currentMode);
+            }, 300);
+        }
+
+        // -----------------------------------------------------------
+        // 游戏循环
+        // -----------------------------------------------------------
+
+        function handleInput(e) {
+            // 获取点击坐标用于粒子效果
+            const x = e ? (e.clientX || (e.touches && e.touches[0].clientX) || window.innerWidth/2) : window.innerWidth/2;
+            const y = e ? (e.clientY || (e.touches && e.touches[0].clientY) || window.innerHeight/2) : window.innerHeight/2;
+
+            if (currentMode === 'aim' && gameState !== 'start') return; // Aim模式只有Start可以点背景
+
+            if (gameState === 'start') {
+                createExplosion(x, y, '#60a5fa'); // Blue sparks
+                startRun();
+            } else if (gameState === 'waiting') {
+                triggerTooEarly();
+            } else if (gameState === 'ready') {
+                if (currentMode !== 'aim') {
+                    createExplosion(x, y, '#4ade80'); // Green sparks
+                    endRound();
+                }
+            } else if (gameState === 'too-early' || gameState === 'round-result') {
+                prepareRound();
+            }
+        }
+
+        // Aim Target Handler
+        function handleTargetInput(e) {
+            e.stopPropagation();
+            if (currentMode === 'aim' && gameState === 'ready') {
+                const rect = e.target.getBoundingClientRect();
+                const x = rect.left + rect.width / 2;
+                const y = rect.top + rect.height / 2;
+                createExplosion(x, y, '#a855f7'); // Purple sparks
+                playTone(800, 'triangle', 0.05); // Hit sound
+                endRound();
+            }
+        }
+
+        // Bind Events
+        els.playArea.addEventListener('mousedown', handleInput);
+        els.playArea.addEventListener('touchstart', (e) => { e.preventDefault(); handleInput(e); }, { passive: false });
+        
+        els.aimTarget.addEventListener('mousedown', handleTargetInput);
+        els.aimTarget.addEventListener('touchstart', (e) => { e.preventDefault(); handleTargetInput(e); }, { passive: false });
+
+
+        function startRun() {
+            attempts = [];
+            prepareRound();
+        }
+
+        function prepareRound() {
+            gameState = 'waiting';
+            
+            const total = currentMode === 'aim' ? aimMaxAttempts : maxAttempts;
+            const pct = (attempts.length / total) * 100;
+            els.progressBar.style.width = `${pct}%`;
+
+            if (attempts.length >= total) {
+                finishGame();
+                return;
+            }
+
+            // Reset Styles
+            document.body.style.transition = "background-color 0.5s ease";
+            document.body.style.backgroundColor = "#0f172a"; // Dark Blue
+            els.timerDisplay.classList.add('hidden');
+            els.aimTarget.classList.add('hidden');
+            
+            // Set Waiting UI
+            if (currentMode === 'visual') {
+                updateUI('waiting', 'wait');
+            } else if (currentMode === 'audio') {
+                updateUI('waiting', 'audio-wait');
+            } else if (currentMode === 'aim') {
+                updateUI('waiting', 'aim-wait');
+            }
+
+            const delay = currentMode === 'aim' 
+                ? Math.floor(Math.random() * 1000) + 500
+                : Math.floor(Math.random() * 3000) + 2000;
+
+            clearTimeout(timeoutId);
+            timeoutId = setTimeout(setReady, delay);
+        }
+
+        function setReady() {
+            gameState = 'ready';
+            startTime = Date.now();
+
+            // 核心修改：所有模式都启动实时计时器，增加紧迫感
+            startLiveTimer();
+
+            if (currentMode === 'visual') {
+                document.body.style.backgroundColor = "#22c55e"; // Green
+                updateUI('ready', 'click');
+            } else if (currentMode === 'audio') {
+                playTone(600); 
+                updateUI('ready', 'audio-click'); 
+            } else if (currentMode === 'aim') {
+                showAimTarget();
+                updateUI('ready', 'aim-click');
+            }
+        }
+
+        function showAimTarget() {
+            const size = 112; // 28 * 4
+            const maxX = window.innerWidth - size - 40;
+            const maxY = window.innerHeight - size - 120; // 考虑顶部header
+            
+            const x = Math.max(20, Math.floor(Math.random() * maxX));
+            const y = Math.max(100, Math.floor(Math.random() * maxY));
+            
+            els.aimTarget.style.left = `${x}px`;
+            els.aimTarget.style.top = `${y}px`;
+            els.aimTarget.classList.remove('hidden');
+            
+            // Re-trigger animation
+            els.aimTarget.classList.remove('pop-in');
+            void els.aimTarget.offsetWidth; 
+            els.aimTarget.classList.add('pop-in');
+        }
+
+        function startLiveTimer() {
+            els.timerDisplay.classList.remove('hidden');
+            function loop() {
+                if (gameState !== 'ready') return;
+                const now = Date.now();
+                els.liveMs.innerText = now - startTime;
+                timerReqId = requestAnimationFrame(loop);
+            }
+            timerReqId = requestAnimationFrame(loop);
+        }
+
+        function endRound() {
+            const endTime = Date.now();
+            const time = endTime - startTime;
+            
+            // 立即停止视觉计时器 (定格效果)
+            if (timerReqId) cancelAnimationFrame(timerReqId);
+            els.liveMs.innerText = time; 
+            
+            attempts.push(time);
+            
+            gameState = 'round-result';
+            
+            if (currentMode === 'aim') {
+                // Aim 模式节奏较快，稍微延迟一下以便看清定格的时间
+                setTimeout(prepareRound, 200);
+            } else {
+                updateUI('result', null, time);
+            }
+        }
+
+        function triggerTooEarly() {
+            gameState = 'too-early';
+            clearTimeout(timeoutId);
+            document.body.style.backgroundColor = "#ef4444"; // Red
+            playTone(150, 'sawtooth', 0.3); // Error buzz
+            updateUI('early');
+            els.centerContent.classList.add('shake');
+            setTimeout(() => els.centerContent.classList.remove('shake'), 500);
+        }
+
+        function finishGame() {
+            gameState = 'finished';
+            const sum = attempts.reduce((a,b)=>a+b, 0);
+            const avg = Math.round(sum / attempts.length);
+            const best = Math.min(...attempts);
+
+            document.getElementById('result-avg').innerText = avg;
+            document.getElementById('result-best').innerText = `BEST: ${best}ms`;
+            
+            renderHistory(avg);
+            generateEvaluation(avg);
+            
+            // Show Modal
+            els.modal.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                els.modal.classList.remove('opacity-0');
+                els.modal.classList.add('opacity-100');
+            });
+        }
+
+        // -----------------------------------------------------------
+        // UI 更新逻辑
+        // -----------------------------------------------------------
+        function updateUI(state, type, value) {
+            // 淡出旧内容
+            els.centerContent.classList.add('opacity-50', 'scale-95');
+            
+            // 如果进入结果展示页，隐藏悬浮计时器（避免与屏幕中间的大字重复）
+            if (state === 'result') {
+                els.timerDisplay.classList.add('hidden');
+            }
+
+            setTimeout(() => {
+                els.icon.innerHTML = '';
+                els.subText.classList.remove('hidden');
+                els.mainText.className = "text-6xl md:text-8xl font-black mb-4 tracking-tighter drop-shadow-2xl transition-all duration-200"; // Reset classes
+
+                if (state === 'waiting') {
+                    if (type === 'wait') {
+                        els.icon.innerHTML = '<i data-lucide="more-horizontal" class="w-20 h-20 text-red-300/50 breathing"></i>';
+                        els.mainText.innerText = "等待信号";
+                        els.mainText.className += " text-red-100";
+                        els.subText.innerText = "WAIT FOR GREEN";
+                    } else if (type === 'audio-wait') {
+                        els.icon.innerHTML = '<i data-lucide="ear" class="w-20 h-20 text-blue-300/50 breathing"></i>';
+                        els.mainText.innerText = "聆听...";
+                        els.mainText.className += " text-blue-100";
+                        els.subText.innerText = "LISTEN FOR SOUND";
+                    } else if (type === 'aim-wait') {
+                        els.mainText.innerText = "";
+                        els.subText.innerText = ""; 
+                    }
+                } else if (state === 'ready') {
+                    if (type === 'click') {
+                        els.icon.innerHTML = '<i data-lucide="mouse-pointer-2" class="w-24 h-24 text-white drop-shadow-lg"></i>';
+                        els.mainText.innerText = "点击!";
+                        els.mainText.className += " text-white scale-110";
+                        els.subText.classList.add('hidden');
+                    } else if (type === 'audio-click') {
+                        els.icon.innerHTML = '<i data-lucide="volume-2" class="w-24 h-24 text-blue-400 animate-pulse drop-shadow-[0_0_15px_rgba(59,130,246,1)]"></i>';
+                        els.mainText.innerText = "点击!";
+                        els.mainText.className += " text-blue-400";
+                        els.subText.classList.add('hidden');
+                    } else if (type === 'aim-click') {
+                        els.mainText.innerText = "";
+                    }
+                } else if (state === 'early') {
+                    els.icon.innerHTML = '<i data-lucide="alert-triangle" class="w-20 h-20 text-white"></i>';
+                    els.mainText.innerText = "抢跑";
+                    els.mainText.className += " text-white";
+                    els.subText.innerText = "TOO EARLY";
+                } else if (state === 'result') {
+                    document.body.style.backgroundColor = "#0f172a";
+                    els.icon.innerHTML = '<i data-lucide="clock" class="w-16 h-16 text-blue-400"></i>';
+                    els.mainText.innerHTML = `<span class="font-mono-nums">${value}</span><span class="text-3xl ml-2 text-gray-500">ms</span>`;
+                    els.subText.innerText = "TAP TO CONTINUE";
+                } else if (state === 'reset') {
+                    els.icon.innerHTML = '<i data-lucide="power" class="w-20 h-20 text-blue-400 breathing"></i>';
+                    els.mainText.innerText = "准备就绪";
+                    els.mainText.className += " text白";
+                    els.subText.innerText = "TAP TO START";
+                }
+                
+                lucide.createIcons();
+                
+                // 淡入新内容
+                els.centerContent.classList.remove('opacity-50', 'scale-95');
+            }, 50);
+        }
+
+        function resetRoundUI() {
+            updateUI('reset');
+        }
+
+        function renderHistory(avg) {
+            const container = els.historyGraph;
+            container.innerHTML = '';
+            const maxVal = Math.max(...attempts, avg * 1.5);
+            
+            attempts.forEach((time) => {
+                const h = Math.max((time / maxVal) * 100, 15);
+                const isBest = time === Math.min(...attempts);
+                
+                const bar = document.createElement('div');
+                // 动态颜色
+                let colorClass = 'bg-gray-600';
+                if (time < 200) colorClass = 'bg-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.5)]';
+                else if (time < 250) colorClass = 'bg-blue-500';
+                else if (time < 300) colorClass = 'bg-green-500';
+                else colorClass = 'bg-yellow-500';
+
+                bar.className = `flex-1 rounded-t-sm mx-0.5 relative group hover:opacity-100 opacity-80 transition-all ${colorClass}`;
+                bar.style.height = `${h}%`;
+                
+                // Tooltip
+                bar.innerHTML = `
+                    <div class="absolute -top-8 left-1/2 -translate-x-1/2 text-[10px] font-bold bg-black/80 px-2 py-1 rounded text-white opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-10 pointer-events-none border border-white/10">
+                        ${time}ms
+                    </div>
+                `;
+                container.appendChild(bar);
+            });
+        }
+
+        function generateEvaluation(ms) {
+            const config = rankConfig[currentMode];
+            let matched = config.find(item => ms < item.limit);
+            if (!matched) matched = config[config.length - 1];
+
+            const rankEl = document.getElementById('result-rank');
+            const descEl = document.getElementById('result-desc');
+            
+            rankEl.style.opacity = '0';
+            rankEl.style.transform = 'translateY(10px)';
+            
+            setTimeout(() => {
+                rankEl.innerText = matched.rank;
+                descEl.innerText = matched.desc;
+                rankEl.style.opacity = '1';
+                rankEl.style.transform = 'translateY(0)';
+                rankEl.style.transition = 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+                createExplosion(window.innerWidth/2, window.innerHeight/2, '#ffffff');
+            }, 100);
+        }
+    </script>
+</body>
+</html>
